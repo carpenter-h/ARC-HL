@@ -4,6 +4,8 @@
 
 The solver searches for a short program that explains a puzzle’s examples. Development feedback changed the rules and their search order. The score measures coverage of the training set used to build the solver. Performance on unseen puzzles is unknown.
 
+**[ARC-AGI-3 public games](arc3/README.md).** A separate 71 KB agent clears all 183 levels across 25 games and scores **100%** in the offline SDK. The rules were developed on these games. The semi-private and private sets remain untested.
+
 ![Four candidate rules for an ARC puzzle. Repeating and enlarging the input fail. Mirroring right and then down matches every example and solves the test grid.](arc_heuristic/golf.gif)
 
 [Watch in 1080p](arc_heuristic/golf.mp4) · [Read the search loop](arc_heuristic/build_golf.py#L182) · [Open the standalone solver](arc_heuristic/golf.py)
