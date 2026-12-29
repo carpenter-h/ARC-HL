@@ -1,0 +1,20 @@
+{
+  "tile_2x2>draw_corners": 1,
+  "crop_foreground>geo_crop": 1,
+  "extract_largest_color>geo_crop": 1,
+  "crop_foreground>tile_1x2": 1,
+  "swap_two_foreground_colors>obj_color_smallest_interior": 1,
+  "strip_border>color_most_fg": 1,
+  "swap_two_colors>color_area": 5,
+  "remove_isolated>least_frequent_cell>color_map": 1,
+  "mirror_down>panel_first": 1,
+  "flip_left_right>crop_foreground": 1,
+  "crop_foreground>compress_repeats": 1,
+  "crop_foreground>swap_two_colors": 1,
+  "least_frequent_cell>color_map": 1,
+  "extract_smallest_component>color_map": 1,
+  "scale_2>crop_foreground": 1,
+  "crop_foreground>mirror_up": 1,
+  "tile_2x2>draw_line_cols": 1,
+  "swap_two_colors>color_map": 1
+}
