@@ -1,5 +1,11 @@
 # Golfing an ARC-AGI-3 agent
 
+![Level 1 of SK48. The pink handle moves a rod that picks up red, green and blue in 14 moves.](sk48.gif)
+
+[Watch in 1080p](sk48.mp4) · [Read the solver](beads.py) · [Render the walkthrough](walkthrough.py)
+
+On the first level of `sk48`, the blue bead sits between red and green, but the goal puts blue last. After threading red, the agent pulls the rod back one space so it can slide past blue. It picks up green, retracts again and moves up to collect blue. The animation redraws the board from the SDK observations after each of the agent’s 14 moves.
+
 **100% on the 25 pinned public games** in the offline ARC-AGI-3 SDK. The [scorecard](results.csv) records 183 of 183 levels completed in 6,346 actions, compared with 17,135 actions across the SDK's human baselines. The agent used fewer actions than the baseline on 182 levels and tied it on one. The standalone agent is 71,020 bytes.
 
 [golf.py](golf.py) is a single Python file that needs only NumPy and the standard library. The [benchmark](benchmark.py) handles the SDK. Each level starts a fresh `play(frame, actions)` generator. Call `next` for the first move, then send the last visible frame after each step. Moves are action numbers or `(x, y)` clicks.
@@ -14,9 +20,7 @@ For example, [rings.py](rings.py) watches how colors move when it presses a butt
 
 ## How much transfers?
 
-![A ring puzzle solved from nine starting positions with 51 green pixels in the first column. With 50 green pixels the agent never starts.](generalization.gif)
-
-[Watch in 1080p](generalization.mp4) · [Read the experiment](animate.py)
+[Watch the separate ring experiment](generalization.mp4) · [Read the experiment](animate.py)
 
 On the first level of `lp85`, the agent tries a control three times, infers how tiles move, then plans two more clicks. The animation redraws the loop as a circle and marks the goal tile with a gold diamond.
 
@@ -46,7 +50,7 @@ python -m arc3.benchmark --csv arc3/results.csv
 
 [results.csv](results.csv) includes every game, even when the agent has no applicable rule. The evaluator stops on a loss, an exhausted policy, or 2,000 actions in one level. It reads scores and human baselines from the SDK after play. The [scoring rules](https://docs.arcprize.org/theory/scoring) account for both level completion and action efficiency. This local run covers only the [public games](https://docs.arcprize.org/theory/intro-to-games). It does not measure performance on the semi-private or private sets.
 
-After fetching the games, run `python -m arc3.animate --check` to verify the 27 trials. To render the MP4 and GIF, run `python -m arc3.animate` with Pillow, ffmpeg with libx264, and either macOS system fonts or DejaVu installed.
+After fetching the games, run `python -m arc3.walkthrough` to replay the bead solution and render its MP4 and GIF. Rendering requires Pillow, ffmpeg with libx264, and either macOS system fonts or DejaVu. For the separate ring experiment, run `python -m arc3.animate --check` to verify the 27 trials or `python -m arc3.animate` to render them.
 
 ## Change a policy
 

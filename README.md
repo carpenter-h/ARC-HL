@@ -6,13 +6,17 @@ The solver searches for a short program that explains a puzzle’s examples. Dev
 
 **[ARC-AGI-3 public games](arc3/README.md).** A separate 71 KB agent clears all 183 levels across 25 games and scores **100%** in the offline SDK. The rules were developed on these games. The semi-private and private sets remain untested.
 
-[Watch the ARC-AGI-3 experiment](arc3/generalization.mp4) · [How changing one pixel affects all nine starts](arc3/README.md#how-much-transfers)
+## ARC-AGI-3 · Thread the beads
+
+![The agent slides a rod through the red bead, retracts it to pass blue, then picks up green and blue in 14 moves.](arc3/sk48.gif)
+
+[Watch the 14-move solution in 1080p](arc3/sk48.mp4) · [Read the bead solver](arc3/beads.py) · [See the scorecard](arc3/results.csv)
+
+## ARC-AGI-1 · Find the grid rule
 
 ![Four candidate rules for an ARC puzzle. Repeating and enlarging the input fail. Mirroring right and then down matches every example and solves the test grid.](arc_heuristic/golf.gif)
 
 [Watch in 1080p](arc_heuristic/golf.mp4) · [Read the search loop](arc_heuristic/build_golf.py#L182) · [Open the standalone solver](arc_heuristic/golf.py)
-
-## What the animation shows
 
 In puzzle `67e8384a`, every example turns a 3 × 3 input into a 6 × 6 output. Doubling the size of each cell gives the right dimensions, but 23 of the 36 cells have the wrong color in the first example. Repeating the grid misses 18.
 
