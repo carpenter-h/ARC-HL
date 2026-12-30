@@ -1,4 +1,4 @@
-# Golfing an ARC-AGI-3 agent
+# Heuristic learning for ARC-AGI-3
 
 ![Level 1 of SK48. The pink handle moves a rod that picks up red, green and blue in 14 moves.](sk48.gif)
 
@@ -8,7 +8,7 @@ The bottom row shows the target order for `sk48` level 1. The agent threads red,
 
 **100% on the 25 pinned public games** in the offline ARC-AGI-3 SDK. The [scorecard](results.csv) records 183 of 183 levels completed in 6,346 actions, compared with 17,135 actions across the SDK's human baselines. The agent used fewer actions than the baseline on 182 levels and tied it on one. The standalone agent is 71,020 bytes.
 
-[golf.py](golf.py) is a single Python file that needs only NumPy and the standard library. The [benchmark](benchmark.py) handles the SDK. Each level starts a fresh `play(frame, actions)` generator. Call `next` for the first move, then send the last visible frame after each step. Moves are action numbers or `(x, y)` clicks.
+The [standalone agent](golf.py) is a single Python file that needs only NumPy and the standard library. The [benchmark](benchmark.py) handles the SDK. Each level starts a fresh `play(frame, actions)` generator. Call `next` for the first move, then send the last visible frame after each step. Moves are action numbers or `(x, y)` clicks.
 
 The [readable agent](agent.py) chooses rules by the available actions and visible features. It gets no game ID, level number, environment object, or human action counts. These rules were developed on the public games and include game-specific colors, layouts and mechanics. Performance on unseen games is unknown.
 
@@ -56,11 +56,6 @@ After fetching the games, run `python -m arc3.walkthrough` to record the SK48 re
 
 Edit the readable modules. For example, [fluid.py](fluid.py) searches tank configurations, [program.py](program.py) compiles a path into switch settings, and [expand.py](expand.py) fills a recursive program by matching its output to the displayed colors.
 
-```sh
-python -m arc3.benchmark --source tn36 sb26
-python -m arc3.build_golf
-python -m arc3.benchmark --csv arc3/results.csv
-python -m unittest arc3.test_agent
-```
+[Rebuild and test the ARC-AGI-3 agent](../REPRODUCE.md#rebuild-and-test-the-arc-agi-3-agent) after changing a policy.
 
 The builder links the policies with the ARC-AGI-1 connected-component routine and minifies the result. Tests check the generated file, replay the public games in reverse order, compare every action with the readable agent, and check the resulting scorecard against the CSV.
