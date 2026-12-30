@@ -6,11 +6,11 @@ The solver searches for a short program that explains a puzzle’s examples. Dev
 
 **[ARC-AGI-3 public games](arc3/README.md).** A separate 71 KB agent clears all 183 levels across 25 games and scores **100%** in the offline SDK. The rules were developed on these games. The semi-private and private sets remain untested.
 
-## ARC-AGI-3 · Thread the beads
+## ARC-AGI-3 · SK48, level 1
 
 ![The agent slides a rod through the red bead, retracts it to pass blue, then picks up green and blue in 14 moves.](arc3/sk48.gif)
 
-[Watch the 14-move solution in 1080p](arc3/sk48.mp4) · [Read the bead solver](arc3/beads.py) · [See the scorecard](arc3/results.csv)
+[Watch the 14-move replay](arc3/sk48.mp4) · [Read the bead solver](arc3/beads.py) · [See the scorecard](arc3/results.csv)
 
 ## ARC-AGI-1 · Find the grid rule
 

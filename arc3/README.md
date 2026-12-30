@@ -2,9 +2,9 @@
 
 ![Level 1 of SK48. The pink handle moves a rod that picks up red, green and blue in 14 moves.](sk48.gif)
 
-[Watch in 1080p](sk48.mp4) · [Read the solver](beads.py) · [Render the walkthrough](walkthrough.py)
+[Watch the replay](sk48.mp4) · [Read the solver](beads.py) · [Record the replay](walkthrough.py)
 
-On the first level of `sk48`, the blue bead sits between red and green, but the goal puts blue last. After threading red, the agent pulls the rod back one space so it can slide past blue. It picks up green, retracts again and moves up to collect blue. The animation redraws the board from the SDK observations after each of the agent’s 14 moves.
+The bottom row shows the target order for `sk48` level 1. The agent threads red, retracts the rod to pass blue, then picks up green and returns for blue. The replay uses the SDK’s 64 × 64 frames and palette, enlarged with nearest-neighbor scaling. It pauses between inputs and ends on the solved board.
 
 **100% on the 25 pinned public games** in the offline ARC-AGI-3 SDK. The [scorecard](results.csv) records 183 of 183 levels completed in 6,346 actions, compared with 17,135 actions across the SDK's human baselines. The agent used fewer actions than the baseline on 182 levels and tied it on one. The standalone agent is 71,020 bytes.
 
@@ -50,7 +50,7 @@ python -m arc3.benchmark --csv arc3/results.csv
 
 [results.csv](results.csv) includes every game, even when the agent has no applicable rule. The evaluator stops on a loss, an exhausted policy, or 2,000 actions in one level. It reads scores and human baselines from the SDK after play. The [scoring rules](https://docs.arcprize.org/theory/scoring) account for both level completion and action efficiency. This local run covers only the [public games](https://docs.arcprize.org/theory/intro-to-games). It does not measure performance on the semi-private or private sets.
 
-After fetching the games, run `python -m arc3.walkthrough` to replay the bead solution and render its MP4 and GIF. Rendering requires Pillow, ffmpeg with libx264, and either macOS system fonts or DejaVu. For the separate ring experiment, run `python -m arc3.animate --check` to verify the 27 trials or `python -m arc3.animate` to render them.
+After fetching the games, run `python -m arc3.walkthrough` to record the SK48 replay as an MP4 and GIF. Recording requires Pillow and ffmpeg with libx264. For the separate ring experiment, run `python -m arc3.animate --check` to verify the 27 trials or `python -m arc3.animate` to render them with macOS system fonts or DejaVu.
 
 ## Change a policy
 
