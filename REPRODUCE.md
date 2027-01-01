@@ -1,54 +1,55 @@
-# Reproducing the heuristic learning experiments
+# Reproducing the shared solvers
 
-## Run the ARC-AGI-1 solver
-
-Use Python 3.13 and NumPy. The solver runs on a CPU and needs no model files or network connection. From the repository root, set up a virtual environment and fetch the training split from [ARC-AGI](https://github.com/fchollet/ARC-AGI).
+Run commands from the repository root. Use Python 3.13. Prediction requires NumPy and the standard library. Rebuilding the compact files also requires python-minifier.
 
 ```sh
-python3 -m venv .venv
+python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-
-git clone --filter=blob:none --no-checkout https://github.com/fchollet/ARC-AGI.git
-git -C ARC-AGI checkout 399030444e0ab0cc8b4e199870fb20b863846f34 -- data/training
-python arc_heuristic/golf.py < ARC-AGI/data/training/67e8384a.json
 ```
 
-The command prints one JSON array of predicted grids in test order. In Python, pass a puzzle’s demonstrations and a single test input to `play`.
+## ARC-AGI-1
+
+Fetch the pinned ARC-AGI-1 training directory if needed. The dataset is distributed under the [Apache License 2.0](ARC-AGI-LICENSE.txt).
+
+```sh
+git clone --filter=blob:none --no-checkout https://github.com/fchollet/ARC-AGI.git
+git -C ARC-AGI checkout 399030444e0ab0cc8b4e199870fb20b863846f34 -- data/training
+```
+
+Use `solve` to see the selected program, or `play(train, grid)` for a single grid. This example reads only from the 300 development puzzles.
 
 ```python
 import json
 from pathlib import Path
-from arc_heuristic.golf import play
+from arc_heuristic.run import split_tasks
+from arc_heuristic.solver import solve
 
-task = json.loads(Path("ARC-AGI/data/training/67e8384a.json").read_text())
-prediction = play(task["train"], task["test"][0]["input"])
-print(prediction)
+training, _ = split_tasks(Path("ARC-AGI/data/training"))
+task = json.loads(training[0].read_text())
+result = solve(task["train"], [t["input"] for t in task["test"]])
+print(result.rule, result.exact_demos, result.outputs)
 ```
 
-## Verify the ARC-AGI-1 results
+### Score and verify
 
 ```sh
-python -m arc_heuristic.check_golf ARC-AGI/data/training
-python -m arc_heuristic.verify ARC-AGI/data/training
 python -m unittest discover -s arc_heuristic
+python -m arc_heuristic.run ARC-AGI/data --output-csv /tmp/arc1-results.csv
+python -m arc_heuristic.verify ARC-AGI/data/training
+python -m arc_heuristic.check_golf ARC-AGI/data/training
 ```
 
-[The compact solver check](arc_heuristic/check_golf.py) runs each standalone file in a fresh directory. It removes puzzle IDs and test answers, shuffles the puzzles for one run, and reverses the order for the other. A separate process scores the predictions. [The expanded solver check](arc_heuristic/verify.py) repeats the experiment with randomized filenames. Each run should report `Exact puzzles 400/400, exact grids 416/416`.
+[run.py](arc_heuristic/run.py) sorts the 400 training paths, shuffles with `Random(2026)`, and checks the ordered identifiers against a locked digest. It exports only the first 300 rows. The last 100 puzzles are scored in workers that return only aggregate metrics. Use `--train-only` during development. The full run checks primitive reuse on the 300 development puzzles before starting blind validation. See [validation history](README.md#validation-history) for the definitions and current accuracy, mean depth and reuse.
 
-## Rebuild the ARC-AGI-1 solver and animation
+[verify.py](arc_heuristic/verify.py) checks the training programs, scores, depths and primitive names against [results.csv](arc_heuristic/results.csv). It repeats each prediction with a seeded permutation of the ten colors. [check_golf.py](arc_heuristic/check_golf.py) runs the readable modules and both standalone builds in temporary directories and compares all predictions. Each receives only demonstrations and anonymous query inputs. The zipapp processes the puzzles in reverse order.
+
+### Rebuild the standalone files
 
 ```sh
 python -m pip install python-minifier==3.1.1
-python arc_heuristic/build_golf.py
+python -m arc_heuristic.build_golf
 python -m arc_heuristic.check_golf ARC-AGI/data/training
-```
-
-To render the video, install FFmpeg and either the macOS system fonts or DejaVu. The [renderer](arc_heuristic/animate_golf.py) checks all 416 predictions before writing the MP4.
-
-```sh
-python -m pip install Pillow
-python -m arc_heuristic.animate_golf ARC-AGI/data/training
 ```
 
 ## Rebuild and test the ARC-AGI-3 agent

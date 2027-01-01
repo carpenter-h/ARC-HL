@@ -1,102 +1,120 @@
-"""Benchmark fixed or demonstration-fitted single rules on ARC-AGI-1 training tasks."""
+"""Report aggregate generalization metrics. Only training can export rows."""
 
 import argparse
 import csv
+import hashlib
 import json
 from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from time import perf_counter
+from random import Random
 
-import numpy as np
+from . import dsl
+from .solver import solve
 
-from .solver import RULES, fitted_rules, select_rule
-
-
-def has_matching_shapes(demos):
-    """Could any one rule produce all demonstration output sizes?"""
-    return any(
-        all((out := rule(x)) is not None and out.shape == y.shape for x, y in demos)
-        for rule in RULES.values()
-    )
+# Locked before scoring. The digest covers the full ordered list, with no grid data.
+SPLIT_DIGEST = "66c4fa50932551dd13fbb0dbe45bc52cb8f351e1d5e6869ba98f6a08cd199968"
 
 
-def evaluate(task_id, task, version=1):
-    demos = [(np.array(d["input"]), np.array(d["output"])) for d in task["train"]]
-    v1_name, matches, error, perfect = select_rule(demos)
-    fitted = fitted_rules(demos) if version == 2 else {}
-    # Fitted candidates are exact by construction. Fixed rules win ties.
-    perfect.extend(fitted)
-    name = perfect[0] if perfect else v1_name
-    if name in fitted:
-        matches, error = len(demos), 0.0
-    rule = fitted[name] if name in fitted else RULES[name]
-    inputs = [np.array(t["input"]) for t in task["test"]]
-    predictions = [rule(grid) for grid in inputs]
-    v1_predictions = predictions if name == v1_name else [RULES[v1_name](grid) for grid in inputs]
+def split_tasks(training_dir):
+    """Return the fixed 300 development paths and 100 blind validation paths."""
+    files = sorted(training_dir.glob("*.json"))
+    Random(2026).shuffle(files)
+    digest = hashlib.sha256("\n".join(p.stem for p in files).encode()).hexdigest()
+    if len(files) != 400 or digest != SPLIT_DIGEST:
+        raise ValueError("Expected the pinned ARC-AGI-1 training set and fixed split")
+    return files[:300], files[300:]
 
-    # Test labels enter only after selecting one rule and making every prediction.
-    targets = [np.array(t["output"]) for t in task["test"]]
-    correct = sum(np.array_equal(p, y) for p, y in zip(predictions, targets))
-    shape_key = "no_shape_match" if version == 1 else "v1_no_shape_match"
-    row = {
+
+def evaluate(task_id, task):
+    result = solve(task["train"], [t["input"] for t in task["test"]])
+    targets = [t["output"] for t in task["test"]]
+    correct = sum(p == y for p, y in zip(result.outputs, targets, strict=True))
+    return {
         "task": task_id,
-        "rule": name,
-        "demos": len(demos),
-        "exact_demos": matches,
-        "mean_demo_error": round(error, 8),
-        "perfect_rules": " ".join(perfect),
-        "new_demo_color": int(any(set(y.flat) - set(x.flat) - {0} for x, y in demos)),
-        shape_key: int(not has_matching_shapes(demos)),
+        "rule": result.rule,
+        "demos": len(task["train"]),
+        "exact_demos": result.exact_demos,
         "tests": len(targets),
         "exact_tests": correct,
         "solved": int(correct == len(targets)),
-        "identity_solved": int(all(np.array_equal(x, y) for x, y in zip(inputs, targets))),
+        "depth": result.depth,
+        "primitives": " ".join(result.primitives),
     }
-    if version == 2:
-        row["v1_rule"] = v1_name
-        row["v1_solved"] = int(all(np.array_equal(p, y) for p, y in zip(v1_predictions, targets)))
-    return row
+
+
+def score_file(path):
+    return evaluate(path.stem, json.loads(path.read_text()))
+
+
+def blind_batch(files):
+    solved = depth = uses = 0
+    for path in files:
+        row = score_file(path)
+        if row["solved"]:
+            solved += 1
+            depth += row["depth"]
+            if row["demos"] == row["exact_demos"]:
+                uses += len(set(row["primitives"].split()))
+    return solved, depth, uses
+
+
+def primitives():
+    return [
+        k
+        for k, v in vars(dsl).items()
+        if getattr(v, "__module__", None) == dsl.__name__
+    ]
+
+
+def report(total, solved, depth, uses):
+    print(
+        f"{solved}/{total} ({solved / total:.2%}) mean depth {depth / max(1, solved):.2f}, "
+        f"mean reuse {uses / len(primitives()):.2f}",
+        flush=True,
+    )
+
+
+def summarize(rows):
+    solved = [r for r in rows if r["solved"]]
+    reuse = Counter(
+        op
+        for r in solved
+        if r["demos"] == r["exact_demos"]
+        for op in r["primitives"].split()
+    )
+    counts = {op: reuse[op] for op in primitives()}
+    report(
+        len(rows), len(solved), sum(r["depth"] for r in solved), sum(counts.values())
+    )
+    return counts
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("training_dir", type=Path, help="Official ARC-AGI-1 data/training directory")
-    parser.add_argument("--version", type=int, choices=(1, 2), default=1)
-    parser.add_argument("--output-csv", type=Path, help="Optional per-task results")
+    parser.add_argument("data", type=Path)
+    parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--output-csv", type=Path)
+    parser.add_argument("--train-only", action="store_true")
     args = parser.parse_args()
-    paths = sorted(args.training_dir.glob("*.json"))
-    if len(paths) != 400:
-        parser.error(f"Expected 400 training tasks, found {len(paths)} in {args.training_dir}")
-
-    start = perf_counter()
-    rows = [evaluate(p.stem, json.loads(p.read_text()), args.version) for p in paths]
-    elapsed = perf_counter() - start
-    solved = [r for r in rows if r["solved"]]
-    fits = [r for r in rows if r["perfect_rules"]]
-    print(f"V{args.version}, {len(rows)} tasks in {elapsed:.2f}s (including file reads)")
-    print(f"Identity baseline: {sum(r['identity_solved'] for r in rows)}/{len(rows)}")
-    print(f"Solved: {len(solved)}/{len(rows)} ({len(solved)/len(rows):.2%})")
-    print(f"Perfect demonstration fit: {len(fits)}, of which {sum(r['solved'] for r in fits)} solved")
-    print(f"Multiple perfect rules: {sum(' ' in r['perfect_rules'] for r in fits)}")
-    print(f"New nonzero color required: {sum(r['new_demo_color'] for r in rows)}")
-    if args.version == 1:
-        print(f"No matching output shapes: {sum(r['no_shape_match'] for r in rows)}")
-        print(f"Both limitations: {sum(r['new_demo_color'] * r['no_shape_match'] for r in rows)}")
-        counts = Counter(r["rule"] for r in solved)
-    else:
-        gains = [r for r in solved if not r["v1_solved"]]
-        losses = [r for r in rows if r["v1_solved"] and not r["solved"]]
-        print(f"Compared with V1: {len(gains)} gains, {len(losses)} losses")
-        print("New solves by family")
-        counts = Counter(r["rule"].split("_")[0] for r in gains)
-    for name, count in counts.most_common():
-        print(f"  {name}: {count}")
-
-    if args.output_csv:
-        with args.output_csv.open("w", newline="") as output:
-            writer = csv.DictWriter(output, fieldnames=rows[0], lineterminator="\n")
-            writer.writeheader()
-            writer.writerows(rows)
+    training, validation = split_tasks(args.data / "training")
+    with ProcessPoolExecutor(args.workers) as pool:
+        rows = list(pool.map(score_file, training, chunksize=3))
+        print("training", end=" ")
+        counts = summarize(rows)
+        if args.output_csv:
+            with args.output_csv.open("w", newline="") as out:
+                writer = csv.DictWriter(out, fieldnames=rows[0], lineterminator="\n")
+                writer.writeheader()
+                writer.writerows(rows)
+        if any(v < 3 for v in counts.values()):
+            rare = [k for k, v in counts.items() if v < 3]
+            raise ValueError(f"Underused training primitives: {rare}")
+        if not args.train_only:
+            print("blind validation", end=" ", flush=True)
+            batches = [validation[i : i + 10] for i in range(0, len(validation), 10)]
+            totals = zip(*pool.map(blind_batch, batches), strict=True)
+            report(len(validation), *(sum(column) for column in totals))
 
 
 if __name__ == "__main__":

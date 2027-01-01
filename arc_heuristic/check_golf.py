@@ -3,15 +3,17 @@
 import argparse
 import ast
 import json
-from pathlib import Path
-from random import Random
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from random import Random
 from tempfile import TemporaryDirectory
 from time import perf_counter
 from zipfile import ZipFile
 
+from .run import split_tasks
 from .verify import verify
 
 ROOT = Path(__file__).parent
@@ -50,19 +52,31 @@ def evaluate(entry, files):
             }
         )
     with TemporaryDirectory() as folder:
-        # The predictor receives only the executable and anonymous JSON over stdin.
+        # The predictor receives only the source modules and anonymous JSON.
         copy = shutil.copyfile(entry, Path(folder) / entry.name)
+        if entry.name == "solver.py":
+            shutil.copyfile(ROOT / "dsl.py", Path(folder) / "dsl.py")
         start = perf_counter()
-        run = subprocess.run(
-            [sys.executable, "-EP", copy.name],
-            cwd=folder,
-            check=True,
-            text=True,
-            input=json.dumps(tasks),
-            stdout=subprocess.PIPE,
-        )
+
+        def batch(items):
+            run = subprocess.run(
+                [sys.executable, "-E", copy.name],
+                cwd=folder,
+                check=True,
+                text=True,
+                input=json.dumps(items),
+                stdout=subprocess.PIPE,
+            )
+            return json.loads(run.stdout)
+
+        with ThreadPoolExecutor(6) as pool:
+            batches = [tasks[i : i + 32] for i in range(0, len(tasks), 32)]
+            outputs = [
+                grids
+                for batch_outputs in pool.map(batch, batches)
+                for grids in batch_outputs
+            ]
         elapsed = perf_counter() - start
-    outputs = json.loads(run.stdout)
     print(f"{entry.name} · {entry.stat().st_size:,} bytes · {elapsed:.2f}s")
     predictions = {
         file.stem: {"outputs": grids}
@@ -76,15 +90,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("training_dir", type=Path)
     args = parser.parse_args()
-    files = sorted(args.training_dir.glob("*.json"))
-    if len(files) != 400:
-        parser.error("Expected 400 ARC-AGI-1 training puzzles")
+    files, _ = split_tasks(args.training_dir)
     source, archive = check_files()
     Random(2026).shuffle(files)
+    readable = evaluate(ROOT / "solver.py", files)
     first = evaluate(source, files)
     second = evaluate(archive, files[::-1])
-    if first != second:
-        raise ValueError("Predictions differed between the two formats")
+    if not readable == first == second:
+        raise ValueError("Predictions differed between source, standalone and zipapp")
 
 
 if __name__ == "__main__":
